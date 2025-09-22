@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Link Click Counter (Free)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial; padding: 2rem; max-width: 720px; margin: auto; }
+    .card { border-radius: 12px; padding: 1.25rem; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+    h1 { margin: 0 0 .5rem 0; }
+    .count { font-size: 2rem; margin-top: .5rem; }
+    .link-btn { display:inline-block; margin-top:1rem; padding:.6rem 1rem; border-radius:8px; text-decoration:none; border: none; cursor:pointer; background:#0b74de; color:white; }
+    .small { color:#666; font-size:.9rem; margin-top:.5rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>My Useful Link</h1>
+    <p>Click the link below — every click is counted.</p>
+
+    <!-- The link that users click. Set href to where you want them to go. -->
+    <a id="trackedLink" href="https://komal24sai.github.io/CricketScore/" target="_blank" rel="noopener" class="link-btn">Visit Example.com</a>
+
+    <div class="small">Total clicks: <span id="counter">—</span></div>
+    <div class="small" id="status"></div>
+  </div>
+
+  <script>
+    // CONFIG: change these to identify your counter
+    // namespace and key can be any short strings. New counters are created automatically on first hit.
+    const NAMESPACE = "my-unique-namespace-venkata-komal"; // choose something unique per project
+    const KEY = "useful-link-1"; // choose a name for this specific link
+
+    const counterEl = document.getElementById('counter');
+    const statusEl = document.getElementById('status');
+    const trackedLink = document.getElementById('trackedLink');
+
+    // Helper: show status
+    function setStatus(msg) { statusEl.textContent = msg; }
+
+    // Fetch current count on load (CountAPI /get endpoint)
+    async function fetchCount() {
+      try {
+        setStatus("Loading count...");
+        const res = await fetch(`https://api.countapi.xyz/get/${encodeURIComponent(NAMESPACE)}/${encodeURIComponent(KEY)}`);
+        if (!res.ok) throw new Error("Network response not OK");
+        const data = await res.json();
+        // data.value — the current count; if it doesn't exist, CountAPI returns {"value":0}
+        counterEl.textContent = data.value ?? 0;
+        setStatus("");
+      } catch (err) {
+        console.error(err);
+        counterEl.textContent = "N/A";
+        setStatus("Could not load count (offline or blocked).");
+      }
+    }
+
+    // Increment count when link is clicked
+    trackedLink.addEventListener('click', async function(evt){
+      // We still let the link open in a new tab; increment in background
+      // Use navigator.sendBeacon where possible for reliability, fallback to fetch.
+      const endpoint = `https://api.countapi.xyz/hit/${encodeURIComponent(NAMESPACE)}/${encodeURIComponent(KEY)}`;
+
+      // update UI optimistically
+      const prev = parseInt(counterEl.textContent) || 0;
+      counterEl.textContent = prev + 1;
+
+      // Use sendBeacon if available (fire-and-forget)
+      if (navigator.sendBeacon) {
+        try {
+          navigator.sendBeacon(endpoint);
+        } catch(e) {
+          // fallback to fetch
+          fetch(endpoint).catch(()=>{ /* ignore */ });
+        }
+      } else {
+        // fetch but don't block navigation (we open link in new tab so it's okay)
+        fetch(endpoint).catch(()=>{ /* ignore */ });
+      }
+      // no preventDefault — link opens in new tab as configured by target="_blank"
+    });
+
+    // initial load
+    fetchCount();
+  </script>
+</body>
+</html>
