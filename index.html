@@ -26,6 +26,86 @@ button { margin: 5px; padding: 10px 15px; font-size: 16px; border-radius: 5px; b
 .wicket { background: #f44336; color: white; }
 .extra { background: #ffeb3b; }
 .over-separator { width: 2px; height: 28px; background: black; margin: 0 4px; }
+/* ===========================
+   MOBILE OPTIMIZATION
+=========================== */
+
+@media (max-width: 768px) {
+
+  body {
+    padding: 10px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .teams {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .team {
+    width: 100%;
+    padding: 15px;
+  }
+
+  .team h2 {
+    font-size: 22px;
+  }
+
+  .config input {
+    width: 70px;
+    font-size: 16px;
+  }
+
+  button {
+    padding: 14px 18px;
+    font-size: 18px;
+    min-width: 58px;
+  }
+
+  #controls1,
+  #controls2 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .timeline {
+    gap: 10px;
+  }
+
+  .ball {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .over-separator {
+    height: 36px;
+  }
+}
+
+/* EXTRA SMALL PHONES */
+@media (max-width: 420px) {
+
+  h1 {
+    font-size: 22px;
+  }
+
+  button {
+    font-size: 20px;
+    padding: 16px 20px;
+  }
+
+  .ball {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+}
+
 </style>
 </head>
 
