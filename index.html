@@ -1,3 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cricket Match Scorer</title>
+
+<style>
+/* ===== MATCH INSIGHTS ADDON ===== */
+#momentumBar { border-radius: 4px; }
+#commentaryBox div { margin-bottom: 6px; font-size: 14px; }
+
+body { font-family: Arial, sans-serif; padding: 20px; text-align: center; }
+h1 { text-align: center; }
+.config, .result { margin: 20px 0; }
+.teams { display: flex; justify-content: space-around; margin-top: 30px; }
+.team { border: 1px solid #000; padding: 20px; width: 45%; }
+button { margin: 5px; padding: 10px 15px; font-size: 16px; border-radius: 5px; border: none; cursor: pointer; }
+
+.run-btn { background: #ddd; }
+.big-hit { background: #4caf50; color: white; }
+.wicket-btn { background: #f44336; color: white; }
+.wide-btn, .no-ball-btn { background: #ffeb3b; }
+.hidden { display: none; }
+
+.timeline { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.ball { width: 28px; height: 28px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+.run { background: #ddd; }
+.four { background: #4caf50; color: white; }
+.six { background: #2e7d32; color: white; }
+.wicket { background: #f44336; color: white; }
+.extra { background: #ffeb3b; }
+.over-separator { width: 2px; height: 28px; background: black; margin: 0 4px; }
 /* ===== MOBILE-FIRST POLISH ===== */
 @media (max-width: 600px) {
 
@@ -68,4 +101,374 @@
     font-size: 13px;
   }
 }
+
+</style>
+</head>
+
+<body>
+
+<h1>Cricket Match Scorer</h1>
+
+<div class="config" id="configArea">
+Max Overs:
+<input type="number" id="maxOversInput" value="2" min="1" />
+Max Wickets:
+<input type="number" id="maxWicketsInput" value="2" min="1" />
+<br><br>
+<button class="run-btn" onclick="startMatch()">Start Match</button>
+</div>
+
+<div class="teams hidden" id="teamsArea">
+
+<div class="team">
+<h2>Team 1</h2>
+<p>Runs: <span id="runs1">0</span></p>
+<p>Wickets: <span id="wickets1">0</span></p>
+<p>Overs: <span id="overs1">0.0</span></p>
+<div id="controls1">
+<button onclick="addRun(0)" class="run-btn">0</button>
+<button onclick="addRun(1)" class="run-btn">1</button>
+<button onclick="addRun(2)" class="run-btn">2</button>
+<button onclick="addRun(3)" class="run-btn">3</button>
+<button onclick="addRun(4)" class="big-hit">4</button>
+<button onclick="addRun(6)" class="big-hit">6</button>
+<button onclick="addWide()" class="wide-btn">Wide</button>
+<button onclick="addNoBall()" class="no-ball-btn">No Ball</button>
+<button onclick="addWicket()" class="wicket-btn">Wicket</button>
+<button onclick="undo()" class="run-btn">Undo</button>
+</div>
+<div class="timeline" id="timeline1"></div>
+</div>
+
+<div class="team">
+<h2>Team 2</h2>
+<p>Runs: <span id="runs2">0</span></p>
+<p>Wickets: <span id="wickets2">0</span></p>
+<p>Overs: <span id="overs2">0.0</span></p>
+<div id="controls2">
+<button onclick="addRun(0)" class="run-btn">0</button>
+<button onclick="addRun(1)" class="run-btn">1</button>
+<button onclick="addRun(2)" class="run-btn">2</button>
+<button onclick="addRun(3)" class="run-btn">3</button>
+<button onclick="addRun(4)" class="big-hit">4</button>
+<button onclick="addRun(6)" class="big-hit">6</button>
+<button onclick="addWide()" class="wide-btn">Wide</button>
+<button onclick="addNoBall()" class="no-ball-btn">No Ball</button>
+<button onclick="addWicket()" class="wicket-btn">Wicket</button>
+<button onclick="undo()" class="run-btn">Undo</button>
+</div>
+<div class="timeline" id="timeline2"></div>
+</div>
+
+</div>
+
+<div class="result hidden" id="resultArea">
+<h2 id="resultText"></h2>
+<button class="run-btn" onclick="restartSame()">Play Again</button>
+<button class="run-btn" onclick="goHome()">Go Back to Home</button>
+</div>
+
+<!-- ===== MATCH INSIGHTS ===== -->
+<div id="insightsPanel" class="hidden" style="margin-top:20px;">
+<h3>Momentum Meter</h3>
+<div style="width:100%;max-width:400px;margin:auto;border:1px solid #000;height:20px;">
+<div id="momentumBar" style="height:100%;width:50%;background:green;transition:.3s"></div>
+</div>
+
+<h3 style="margin-top:15px;">Live Commentary</h3>
+<div id="commentaryBox"
+style="max-width:500px;margin:auto;border:1px solid #000;padding:10px;height:90px;overflow-y:auto;text-align:left;">
+</div>
+</div>
+
+<!-- ===== CORE MATCH LOGIC ===== -->
+<script defer>
+let maxOvers, maxWickets;
+let currentTeam;
+let team1, team2;
+let historyStack = [];
+function resetTeams() {
+  team1 = { runs:0, wickets:0, balls:0 };
+  team2 = { runs:0, wickets:0, balls:0 };
+  historyStack = [];
+}
+
+function startMatch() {
+  maxOvers = +maxOversInput.value;
+  maxWickets = +maxWicketsInput.value;
+  resetTeams();
+  currentTeam = 1;
+
+  timeline1.innerHTML = "";
+  timeline2.innerHTML = "";
+
+  updateUI();
+
+  configArea.classList.add("hidden");
+  teamsArea.classList.remove("hidden");
+  resultArea.classList.add("hidden");
+  controls1.style.display = "block";
+  controls2.style.display = "none";
+}
+
+function activeTeam() {
+  return currentTeam === 1 ? team1 : team2;
+}
+function activeTimeline() {
+  return currentTeam === 1 ? timeline1 : timeline2;
+}
+
+function addBall(label, cls, legal) {
+  const b = document.createElement("div");
+  b.className = `ball ${cls}`;
+  b.textContent = label;
+  activeTimeline().appendChild(b);
+
+  let entry = {
+    team: currentTeam,
+    runs: (label === "Wd" || label === "Nb") ? 1 : Number(label) || 0,
+    wicket: label === "W" ? 1 : 0,
+    legal,
+    ballElement: b,
+    separator: null
+  };
+
+  if (legal) {
+    activeTeam().balls++;
+    if (activeTeam().balls % 6 === 0) {
+      const sep = document.createElement("div");
+      sep.className = "over-separator";
+      activeTimeline().appendChild(sep);
+      entry.separator = sep;
+
+      const over = activeTeam().balls / 6;
+
+      let message =
+        `Over ${over} completed\n` +
+        `Running Over: ${over + 1}\n` +
+        `Score: ${activeTeam().runs}/${activeTeam().wickets}`;
+
+      if (currentTeam === 2) {
+        const target = team1.runs + 1;
+        const remaining = Math.max(target - team2.runs, 0);
+        message += `\nRuns needed to win: ${remaining}`;
+      }
+
+      alert(message);
+    }
+  }
+
+  historyStack.push(entry);
+}
+
+function addRun(r) {
+  activeTeam().runs += r;
+  addBall(r, r===4?"four":r===6?"six":"run", true);
+
+  if (r === 4 || r === 6) {
+    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+  }
+
+  updateUI();
+  checkInnings();
+}
+
+function addWide() {
+  activeTeam().runs++;
+  addBall("Wd","extra",false);
+  updateUI();
+  checkInnings();   // ✅ added
+}
+
+
+function addNoBall() {
+  activeTeam().runs++;
+  addBall("Nb","extra",false);
+  updateUI();
+  checkInnings();   // ✅ added
+}
+
+
+function addWicket() {
+  activeTeam().wickets++;
+  addBall("W","wicket",true);
+
+  confetti({
+    particleCount: 80,
+    spread: 100,
+    angle: 90,
+    gravity: 1.5,
+    colors: ["#555", "#888", "#999"]
+  });
+
+  updateUI();
+  checkInnings();
+}
+
+function undo() {
+  if (!historyStack.length) return;
+
+  const last = historyStack.pop();
+  const team = last.team === 1 ? team1 : team2;
+
+  team.runs -= last.runs;
+  team.wickets -= last.wicket;
+  if (last.legal) team.balls--;
+
+  last.ballElement.remove();
+  if (last.separator) last.separator.remove();
+
+  updateUI();
+}
+
+function updateUI() {
+  runs1.textContent = team1.runs;
+  wickets1.textContent = team1.wickets;
+  overs1.textContent = `${Math.floor(team1.balls/6)}.${team1.balls%6}`;
+  runs2.textContent = team2.runs;
+  wickets2.textContent = team2.wickets;
+  overs2.textContent = `${Math.floor(team2.balls/6)}.${team2.balls%6}`;
+}
+
+function inningsEnded(team) {
+  return team.balls === maxOvers * 6 || team.wickets === maxWickets;
+}
+
+function checkInnings() {
+  if (currentTeam === 1 && inningsEnded(team1)) {
+    currentTeam = 2;
+    controls1.style.display = "none";
+    controls2.style.display = "block";
+    alert("Team 1 innings over. Target: " + (team1.runs + 1));
+    return;
+  }
+
+  if (currentTeam === 2) {
+    if (team2.runs > team1.runs || inningsEnded(team2)) {
+      endMatch();
+    }
+  }
+}
+
+function endMatch() {
+  controls2.style.display = "none";
+  resultArea.classList.remove("hidden");
+
+  let result =
+    team2.runs > team1.runs ? `Team 2 won by ${maxWickets - team2.wickets} wickets` :
+    team1.runs > team2.runs ? `Team 1 won by ${team1.runs - team2.runs} runs` :
+    "Match Tied";
+
+  resultText.textContent = result;
+  confetti({ particleCount: 200 });
+}
+
+function restartSame() {
+  resultArea.classList.add("hidden");
+  startMatch();
+}
+
+function goHome() {
+  teamsArea.classList.add("hidden");
+  resultArea.classList.add("hidden");
+  configArea.classList.remove("hidden");
+}
+</script>
+
+<script defer>
+window.addEventListener("load", () => {
+
+  let momentum = 50;
+
+  const commentaryBox = document.getElementById("commentaryBox");
+  const momentumBar = document.getElementById("momentumBar");
+  const insightsPanel = document.getElementById("insightsPanel");
+
+  function updateMomentum(delta) {
+    momentum = Math.min(100, Math.max(0, momentum + delta));
+    momentumBar.style.width = momentum + "%";
+    momentumBar.style.background =
+      momentum > 55 ? "green" :
+      momentum < 45 ? "red" : "orange";
+  }
+
+  function pushCommentary(text) {
+    const d = document.createElement("div");
+    d.textContent = text;
+    commentaryBox.prepend(d);
+  }
+
+  /* ---- wrap AFTER core functions exist ---- */
+
+  const _addRun = addRun;
+  addRun = function(r) {
+    _addRun(r);
+
+    if (currentTeam === 2) {
+      if (r === 0) {
+        updateMomentum(-4);
+        pushCommentary("Dot ball! Pressure building...");
+      }
+      if (r === 4) {
+        updateMomentum(8);
+        pushCommentary("Huge FOUR — momentum swings!");
+      }
+      if (r === 6) {
+        updateMomentum(12);
+        pushCommentary("Massive SIX! Game turning!");
+      }
+      if ([1,2,3].includes(r)) {
+        updateMomentum(3);
+        pushCommentary("Rotates strike, keeps chase alive.");
+      }
+    }
+  };
+
+  const _addWide = addWide;
+  addWide = function() {
+    _addWide();
+
+    if (currentTeam === 2) {
+      updateMomentum(6);
+      pushCommentary("Wide under pressure! Gifted run.");
+    }
+  };
+
+  const _addNoBall = addNoBall;
+  addNoBall = function() {
+    _addNoBall();
+
+    if (currentTeam === 2) {
+      updateMomentum(6);
+      pushCommentary("No-ball! Free run in the chase.");
+    }
+  };
+
+  const _addWicket = addWicket;
+  addWicket = function() {
+    _addWicket();
+
+    if (currentTeam === 2) {
+      updateMomentum(-12);
+      pushCommentary("WICKET! Huge breakthrough — pressure on chasing side!");
+    }
+  };
+
+  const _startMatch = startMatch;
+  startMatch = function() {
+    _startMatch();
+    insightsPanel.classList.remove("hidden");
+    commentaryBox.innerHTML = "";
+    momentum = 50;
+    updateMomentum(0);
+  };
+
+});
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+</body>
+</html>
+
 
